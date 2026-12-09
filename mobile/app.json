@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "lumdot",
+    "slug": "lumdot",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F2F1ED",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lumdot.app"
+    },
+    "android": {
+      "package": "com.lumdot.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#B87D14"
+      }
+    },
+    "plugins": [
+      "expo-font",
+      "expo-asset"
+    ]
+  }
+}
