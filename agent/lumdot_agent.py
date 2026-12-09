@@ -35,7 +35,7 @@ logger = logging.getLogger("lumdot_agent")
 # CONFIGURATION
 # ============================================================
 GENERATION_MODEL = "gemini-3.8-flash"
-EMBEDDING_MODEL = "text-embedding-004"
+EMBEDDING_MODEL = "gemini-embedding-2"
 SIMILARITY_THRESHOLD = 0.85
 LOOKBACK_HOURS = 48
 MAX_ENTRIES_PER_FEED = 8
@@ -175,7 +175,7 @@ def get_embedding(ai_client: genai.Client, text: str) -> list[float]:
     response = ai_client.models.embed_content(
         model=EMBEDDING_MODEL,
         contents=text,
-        config=types.EmbedContentConfig(task_type="SEMANTIC_SIMILARITY"),
+        config=types.EmbedContentConfig(output_dimensionality=768),
     )
     return list(response.embeddings[0].values)
 
