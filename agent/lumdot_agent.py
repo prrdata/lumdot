@@ -35,8 +35,11 @@ logger = logging.getLogger("lumdot_agent")
 # ============================================================
 # CONFIGURATION
 # ============================================================
-GENERATION_MODEL = "gemini-3.8-flash"
-FALLBACK_GENERATION_MODEL = "gemini-3.5-flash-lite"
+GENERATION_MODELS = (
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+)
 EMBEDDING_MODEL = "gemini-embedding-2"
 SIMILARITY_THRESHOLD = 0.85
 LOOKBACK_HOURS = 48
@@ -238,28 +241,33 @@ Rules:
      * fr (French)
      * hi (Hindi in Devanagari script)
 """
-    for model_name in (GENERATION_MODEL, FALLBACK_GENERATION_MODEL):
-        try:
-            response = ai_client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=ArticleAnalysis,
-                    temperature=0.2,
-                ),
-            )
-            return ArticleAnalysis.model_validate_json(response.text)
-        except Exception as exc:
-            if model_name == GENERATION_MODEL:
-                logger.warning(
-                    "Primary model %s failed (%s); retrying with %s",
-                    model_name,
-                    exc,
-                    FALLBACK_GENERATION_MODEL,
+    last_exc: Optional[Exception] = None
+    for model_name in GENERATION_MODELS:
+        for attempt in range(2):
+            try:
+                response = ai_client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=ArticleAnalysis,
+                        temperature=0.2,
+                    ),
                 )
-                continue
-            raise
+                return ArticleAnalysis.model_validate_json(response.text)
+            except Exception as exc:
+                last_exc = exc
+                wait_sec = 4 * (attempt + 1)
+                logger.warning(
+                    "Model %s attempt %d failed (%s); retrying in %ds",
+                    model_name,
+                    attempt + 1,
+                    exc,
+                    wait_sec,
+                )
+                time.sleep(wait_sec)
+    assert last_exc is not None
+    raise last_exc
 
 
 # ============================================================
