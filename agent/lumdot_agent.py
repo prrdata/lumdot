@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import time
+import urllib.request
 from datetime import datetime, timezone
 from html import unescape
 from typing import Literal, Optional
@@ -38,7 +39,8 @@ GENERATION_MODEL = "gemini-3.8-flash"
 EMBEDDING_MODEL = "gemini-embedding-2"
 SIMILARITY_THRESHOLD = 0.85
 LOOKBACK_HOURS = 48
-MAX_ENTRIES_PER_FEED = 8
+MAX_ENTRIES_PER_FEED = 5
+FEED_TIMEOUT_SECONDS = 15
 
 FEEDS: list[dict[str, str]] = [
     {
@@ -261,7 +263,10 @@ def run_agent() -> None:
             "GEMINI_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY"
         )
 
-    ai_client = genai.Client(api_key=gemini_key)
+    ai_client = genai.Client(
+        api_key=gemini_key,
+        http_options=types.HttpOptions(timeout=45000),
+    )
     sb: Client = create_client(supabase_url, supabase_key)
 
     inserted_count = 0
@@ -270,9 +275,22 @@ def run_agent() -> None:
 
     for feed_cfg in FEEDS:
         logger.info("Fetching feed: %s", feed_cfg["name"])
-        parsed_feed = feedparser.parse(feed_cfg["url"])
+        try:
+            req = urllib.request.Request(
+                feed_cfg["url"],
+                headers={"User-Agent": "Mozilla/5.0 (compatible; lumdot-agent/1.0)"},
+            )
+            with urllib.request.urlopen(req, timeout=FEED_TIMEOUT_SECONDS) as resp:
+                raw_feed = resp.read()
+            parsed_feed = feedparser.parse(raw_feed)
+        except Exception as exc:
+            logger.warning("Failed to fetch feed %s: %s", feed_cfg["name"], exc)
+            continue
 
-        for entry in (parsed_feed.entries or [])[:MAX_ENTRIES_PER_FEED]:
+        entries = (parsed_feed.entries or [])[:MAX_ENTRIES_PER_FEED]
+        logger.info("Fetched %d entries from %s", len(entries), feed_cfg["name"])
+
+        for entry in entries:
             source_url = entry.get("link") or ""
             title = strip_html(entry.get("title") or "")
             summary = strip_html(
