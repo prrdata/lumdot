@@ -109,3 +109,8 @@ create policy "Public read events"
   on public.events for select
   to anon, authenticated
   using (true);
+
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.articles, public.events to anon, authenticated;
+grant all on public.articles, public.events to service_role;
+grant execute on function public.match_recent_articles(vector, float, int, int) to anon, authenticated, service_role;

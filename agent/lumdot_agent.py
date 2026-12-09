@@ -36,6 +36,7 @@ logger = logging.getLogger("lumdot_agent")
 # CONFIGURATION
 # ============================================================
 GENERATION_MODEL = "gemini-3.8-flash"
+FALLBACK_GENERATION_MODEL = "gemini-3.5-flash-lite"
 EMBEDDING_MODEL = "gemini-embedding-2"
 SIMILARITY_THRESHOLD = 0.85
 LOOKBACK_HOURS = 48
@@ -237,16 +238,28 @@ Rules:
      * fr (French)
      * hi (Hindi in Devanagari script)
 """
-    response = ai_client.models.generate_content(
-        model=GENERATION_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=ArticleAnalysis,
-            temperature=0.2,
-        ),
-    )
-    return ArticleAnalysis.model_validate_json(response.text)
+    for model_name in (GENERATION_MODEL, FALLBACK_GENERATION_MODEL):
+        try:
+            response = ai_client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=ArticleAnalysis,
+                    temperature=0.2,
+                ),
+            )
+            return ArticleAnalysis.model_validate_json(response.text)
+        except Exception as exc:
+            if model_name == GENERATION_MODEL:
+                logger.warning(
+                    "Primary model %s failed (%s); retrying with %s",
+                    model_name,
+                    exc,
+                    FALLBACK_GENERATION_MODEL,
+                )
+                continue
+            raise
 
 
 # ============================================================
@@ -265,7 +278,7 @@ def run_agent() -> None:
 
     ai_client = genai.Client(
         api_key=gemini_key,
-        http_options=types.HttpOptions(timeout=45000),
+        http_options=types.HttpOptions(timeout=120000),
     )
     sb: Client = create_client(supabase_url, supabase_key)
 
