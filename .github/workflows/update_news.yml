@@ -3,7 +3,7 @@ name: lumdot Hourly AI News Agent
 on:
   schedule:
     # Runs every hour at minute 0
-    - cron: '0 * * * *'
+    - cron: '30 * * * *'
   workflow_dispatch:
 
 permissions:
